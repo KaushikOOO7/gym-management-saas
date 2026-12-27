@@ -1,0 +1,196 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  PLATFORM_ADMIN
+  OWNER
+  MANAGER
+  STAFF
+  TRAINER
+  MEMBER
+}
+
+enum MembershipStatus {
+  ACTIVE
+  EXPIRED
+  FROZEN
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+model Gym {
+  id        String   @id @default(uuid())
+  name      String
+  slug      String   @unique
+  email     String?
+  phone     String?
+  address   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users           User[]
+  members         Member[]
+  trainers        Trainer[]
+  plans           MembershipPlan[]
+  memberships     Membership[]
+  payments        Payment[]
+  attendance      Attendance[]
+  paymentSettings PaymentSettings?
+  receipts        Receipt[]
+}
+
+model User {
+  id        String   @id @default(uuid())
+  gymId     String?
+  name      String
+  email     String   @unique
+  password  String
+  role      UserRole
+  createdAt DateTime @default(now())
+
+  gym Gym? @relation(fields: [gymId], references: [id])
+}
+
+model Member {
+  id          String    @id @default(uuid())
+  gymId       String
+  name        String
+  email       String?
+  phone       String
+  dateOfBirth DateTime?
+  gender      Gender?
+  createdAt   DateTime  @default(now())
+
+  gym         Gym          @relation(fields: [gymId], references: [id])
+  memberships Membership[]
+  attendance  Attendance[]
+
+  @@unique([gymId, phone])
+}
+
+model Trainer {
+  id        String   @id @default(uuid())
+  gymId     String
+  name      String
+  email     String?
+  phone     String?
+  specialty String?
+  createdAt DateTime @default(now())
+
+  gym Gym @relation(fields: [gymId], references: [id])
+}
+
+model MembershipPlan {
+  id          String   @id @default(uuid())
+  gymId       String
+  name        String
+  duration    Int
+  price       Decimal  @db.Decimal(10, 2)
+  description String?
+  createdAt   DateTime @default(now())
+
+  gym         Gym          @relation(fields: [gymId], references: [id])
+  memberships Membership[]
+}
+
+model Membership {
+  id        String           @id @default(uuid())
+  gymId     String
+  memberId  String
+  planId    String
+  startDate DateTime
+  endDate   DateTime
+  status    MembershipStatus @default(ACTIVE)
+  createdAt DateTime         @default(now())
+
+  gym      Gym            @relation(fields: [gymId], references: [id])
+  member   Member         @relation(fields: [memberId], references: [id])
+  plan     MembershipPlan @relation(fields: [planId], references: [id])
+  payments Payment[]
+}
+
+model Payment {
+  id                    String        @id @default(uuid())
+  gymId                 String
+  membershipId          String
+  amount                Decimal       @db.Decimal(10, 2)
+  status                PaymentStatus @default(PENDING)
+  paymentMethod         String?
+  transactionId         String?
+  paidAt                DateTime?
+  createdAt             DateTime      @default(now())
+  provider              String?
+  providerAccountId     String?
+  providerPaymentId     String?
+  providerPaymentLinkId String?
+  paymentLinkUrl        String?
+  verifiedAt            DateTime?
+  verifiedBy            String?
+  updatedAt             DateTime      @updatedAt
+
+  receipt    Receipt?
+  gym        Gym        @relation(fields: [gymId], references: [id])
+  membership Membership @relation(fields: [membershipId], references: [id])
+
+  @@unique([provider, providerAccountId, providerPaymentId])
+  @@unique([provider, providerAccountId, providerPaymentLinkId])
+}
+
+model Attendance {
+  id       String    @id @default(uuid())
+  gymId    String
+  memberId String
+  checkIn  DateTime  @default(now())
+  checkOut DateTime?
+
+  gym    Gym    @relation(fields: [gymId], references: [id])
+  member Member @relation(fields: [memberId], references: [id])
+}
+
+model PaymentSettings {
+  id                String   @id @default(uuid())
+  gymId             String   @unique
+  businessName      String?
+  upiId             String?
+  qrImageUrl        String?
+  provider          String?
+  providerAccountId String?
+  cashEnabled       Boolean  @default(true)
+  upiEnabled        Boolean  @default(false)
+  onlineEnabled     Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  gym Gym @relation(fields: [gymId], references: [id], onDelete: Restrict)
+}
+
+model Receipt {
+  id            String   @id @default(uuid())
+  gymId         String
+  paymentId     String   @unique
+  receiptNumber String   @unique
+  issuedAt      DateTime @default(now())
+
+  gym     Gym     @relation(fields: [gymId], references: [id], onDelete: Restrict)
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@index([gymId])
+}
