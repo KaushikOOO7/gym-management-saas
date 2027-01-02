@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "GymFlow Member",
+    "slug": "gymflow-member",
+    "version": "1.0.0",
+    "scheme": "gymflow",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "platforms": ["android", "ios"],
+    "plugins": ["expo-router", "expo-secure-store"]
+  }
+}

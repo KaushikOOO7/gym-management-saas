@@ -8,14 +8,6 @@ build/
 coverage/
 *.log
 .DS_Store
-
-node_modules/
-.env
-.env.*
-!.env.example
-**/src/generated/prisma/
-dist/
-build/
-coverage/
-*.log
-.DS_Store
+.next/
+.expo/
+*.tsbuildinfo

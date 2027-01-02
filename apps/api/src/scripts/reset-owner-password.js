@@ -14,7 +14,7 @@ async function resetPassword() {
             where: { email }
         });
 
-        if (!owner) {
+        if (!owner || owner.role !== "OWNER") {
             throw new Error(`No account found for ${email}`);
         }
 
@@ -26,10 +26,9 @@ async function resetPassword() {
         });
 
         console.log("Owner password updated successfully!");
-        console.log("Account:", owner.email);
 
     } catch (error) {
-        console.error("Password reset failed:", error.message);
+        console.error("Password reset failed:", error?.code || error?.name);
         process.exitCode = 1;
     } finally {
         await prisma.$disconnect();

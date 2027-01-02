@@ -1,6 +1,7 @@
 import express from "express";
 
 import {
+    enableMemberLogin,
     createMember,
     getMembers,
     getMemberById,
@@ -21,6 +22,7 @@ router.use(authorize("OWNER", "MANAGER", "STAFF"));
 router.post("/", createMember);
 router.get("/", getMembers);
 router.get("/:id", getMemberById);
+router.post("/:id/login", authorize("OWNER", "MANAGER"), enableMemberLogin);
 router.patch("/:id", updateMember);
 
 export default router;

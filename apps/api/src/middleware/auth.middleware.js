@@ -1,10 +1,11 @@
+import { prisma } from "../config/prisma.js";
 import jwt from "jsonwebtoken";
 
 // ============================================
 // AUTHENTICATION MIDDLEWARE
 // ============================================
 
-export const authenticate = (req, res, next) => {
+export const authenticate = async (req, res, next) => {
     try {
         // 1. Check Authorization header
         const authHeader = req.headers.authorization;
@@ -39,14 +40,14 @@ export const authenticate = (req, res, next) => {
         // 4. Verify JWT token
         const decoded = jwt.verify(
             token,
-            process.env.JWT_SECRET
+            process.env.JWT_SECRET, { algorithms: ["HS256"] }
         );
 
         // 5. Validate token payload
         if (
             !decoded ||
             typeof decoded !== "object" ||
-            !decoded.sub ||
+            typeof decoded.sub !== "string" || !decoded.gymId || !decoded.exp ||
             !decoded.role
         ) {
             return res.status(401).json({
@@ -55,11 +56,25 @@ export const authenticate = (req, res, next) => {
             });
         }
 
-        // 6. Attach authenticated user to request
+        const account = await prisma.user.findUnique({
+            where: { id: decoded.sub },
+            select: { gymId: true, role: true, name: true }
+        });
+        if (!account || account.gymId !== decoded.gymId || account.role !== decoded.role) {
+            return res.status(401).json({ success: false, message: "Session changed. Please sign in again." });
+        }
+        if (account.role === "MEMBER" && !await prisma.member.findFirst({
+            where: { userId: decoded.sub, gymId: account.gymId, status: "ACTIVE" },
+            select: { id: true }
+        })) {
+            return res.status(403).json({ success: false, message: "Member access is inactive." });
+        }
         req.user = {
             userId: decoded.sub,
+            name: account.name,
             gymId: decoded.gymId || null,
-            role: decoded.role
+            role: decoded.role,
+            expiresAt: decoded.exp * 1000
         };
 
         // 7. Continue to controller
@@ -81,7 +96,7 @@ export const authenticate = (req, res, next) => {
             });
         }
 
-        console.error("Authentication error:", error);
+        console.error("Authentication error:", error?.code || error?.name);
 
         return res.status(500).json({
             success: false,

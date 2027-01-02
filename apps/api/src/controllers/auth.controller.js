@@ -98,7 +98,7 @@ export const registerOwner = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Registration error:", error);
+        console.error("Registration error:", error?.code || error?.name);
 
         if (error.code === "P2002") {
             return res.status(409).json({
@@ -119,7 +119,10 @@ export const registerOwner = async (req, res) => {
 // OWNER LOGIN
 // ============================================
 
-export const loginOwner = async (req, res) => {
+export const loginOwner = (req, res) => login(req, res, ["OWNER", "MANAGER", "STAFF", "TRAINER"]);
+export const loginMember = (req, res) => login(req, res, ["MEMBER"]);
+
+async function login(req, res, roles) {
     try {
         const { email, password } = req.body;
 
@@ -136,12 +139,12 @@ export const loginOwner = async (req, res) => {
 
         const normalizedEmail = email.trim().toLowerCase();
 
-        // Find owner
+        // Look up the normalized login address
         const user = await prisma.user.findUnique({
             where: { email: normalizedEmail }
         });
 
-        if (!user || user.role !== "OWNER") {
+        if (!user?.gymId || !roles.includes(user.role)) {
             return res.status(401).json({
                 success: false,
                 message: "Invalid email or password."
@@ -154,7 +157,9 @@ export const loginOwner = async (req, res) => {
             user.password
         );
 
-        if (!passwordMatch) {
+        if (!passwordMatch || (user.role === "MEMBER" && !await prisma.member.findFirst({
+            where: { gymId: user.gymId, userId: user.id, status: "ACTIVE" }, select: { id: true }
+        }))) {
             return res.status(401).json({
                 success: false,
                 message: "Invalid email or password."
@@ -176,7 +181,7 @@ export const loginOwner = async (req, res) => {
 
         return res.status(200).json({
             success: true,
-            message: "Owner login successful!",
+            message: "Login successful.",
             data: {
                 token,
                 user: {
@@ -190,7 +195,7 @@ export const loginOwner = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Login error:", error);
+        console.error("Login error:", error?.code || error?.name);
 
         return res.status(500).json({
             success: false,

@@ -1,3 +1,7 @@
+import { memberRegistered } from "../services/automation.service.js";
+import bcrypt from "bcryptjs";
+import { recordAuditLog } from "../services/audit.service.js";
+import { HttpError, sendError } from "../utils/http-error.js";
 import { prisma } from "../config/prisma.js";
 
 const allowedGenders = ["MALE", "FEMALE", "OTHER"];
@@ -56,16 +60,23 @@ export const createMember = async (req, res) => {
             });
         }
 
-        const member = await prisma.member.create({
-            data: {
-                gymId,
-                name: name.trim(),
-                email: email?.trim().toLowerCase() || null,
-                phone: cleanPhone,
-                dateOfBirth: dob,
-                gender: gender || null
-            }
+        const member = await prisma.$transaction(async tx => {
+            const registered = await tx.member.create({
+                data: {
+                    gymId,
+                    name: name.trim(),
+                    email: email?.trim().toLowerCase() || null,
+                    phone: cleanPhone,
+                    dateOfBirth: dob,
+                    gender: gender || null
+                }
+            });
+
+            await memberRegistered(tx, registered);
+            return registered;
         });
+        await recordAuditLog({ gymId, actorId: req.user.userId, actorRole: req.user.role,
+            action: "MEMBER_REGISTERED", entityType: "Member", entityId: member.id });
 
         return res.status(201).json({
             success: true,
@@ -74,7 +85,7 @@ export const createMember = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Create member error:", error);
+        console.error("Create member error:", error?.code || error?.name);
 
         if (error.code === "P2002") {
             return res.status(409).json({
@@ -150,7 +161,7 @@ export const getMembers = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Get members error:", error);
+        console.error("Get members error:", error?.code || error?.name);
 
         return res.status(500).json({
             success: false,
@@ -183,7 +194,7 @@ export const getMemberById = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Get member error:", error);
+        console.error("Get member error:", error?.code || error?.name);
 
         return res.status(500).json({
             success: false,
@@ -277,7 +288,7 @@ export const updateMember = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Update member error:", error);
+        console.error("Update member error:", error?.code || error?.name);
 
         if (error.code === "P2002") {
             return res.status(409).json({
@@ -292,3 +303,32 @@ export const updateMember = async (req, res) => {
         });
     }
 };
+
+
+// A gym must explicitly provision a new login. Never attach an existing account by email.
+export async function enableMemberLogin(req, res) {
+    const { gymId, userId, role } = req.user;
+    try {
+        const member = await prisma.member.findFirst({ where: { id: req.params.id, gymId } });
+        if (!member) return res.status(404).json({ success: false, message: "Member not found." });
+        if (!member.email || member.status !== "ACTIVE" || member.userId) {
+            return res.status(409).json({ success: false, message: "An active member with an email and no existing login is required." });
+        }
+        const password = await bcrypt.hash(req.body.password, 12);
+        await prisma.$transaction(async tx => {
+            const user = await tx.user.create({
+                data: { email: member.email.toLowerCase(), gymId, role: "MEMBER", name: member.name, password }
+            });
+            const linked = await tx.member.updateMany({
+                where: { id: member.id, gymId, userId: null, email: member.email },
+                data: { userId: user.id }
+            });
+            if (linked.count !== 1) throw new HttpError(409, "Member profile changed. Reload and retry.");
+        });
+        await recordAuditLog({ gymId, actorId: userId, actorRole: role, action: "MEMBER_LOGIN_CREATED",
+            entityType: "Member", entityId: member.id });
+        return res.status(201).json({ success: true, message: "Member login enabled." });
+    } catch (error) {
+        return sendError(res, error, "Member login");
+    }
+}

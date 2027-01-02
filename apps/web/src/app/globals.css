@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+:root {
+  --gf-navy: #101329;
+  --gf-primary: #3838F5;
+  --gf-lavender: #C8C1FF;
+  --gf-mint: #A1EAD2;
+  --gf-yellow: #FFD76A;
+  --gf-sky: #AFE1FF;
+  --gf-coral: #FFADAD;
+  --gf-bg: #E8EDF7;
+  --gf-white: #FFFFFF;
+}
+
+body {
+  background-color: var(--gf-bg);
+  color: var(--gf-navy);
+  font-family: "Manrope Variable", system-ui, -apple-system, sans-serif;
+}
+
+.gf-card {
+  border: 2px solid #101329;
+  border-radius: 22px;
+  box-shadow: 4px 4px 0px #101329;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.gf-card:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 6px 6px 0px #101329;
+}
+
+.gf-btn {
+  border: 2px solid #101329;
+  border-radius: 14px;
+  box-shadow: 3px 3px 0px #101329;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.gf-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0px #101329;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gf-card,
+  .gf-btn {
+    transition: none;
+  }
+}
+
+.gf-field {
+  min-width: 0;
+  border: 2px solid var(--gf-navy);
+  background: white;
+  border-radius: 12px;
+  padding: 0.6rem 0.8rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+button:enabled { cursor: pointer; }
+button:disabled { opacity: .55; cursor: not-allowed; }

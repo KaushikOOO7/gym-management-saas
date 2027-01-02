@@ -1,0 +1,274 @@
+{
+  "name": "GymFlow member and payment events",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "gymflow-sheets",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "responseData": "noData",
+        "options": {}
+      },
+      "id": "27b5d2fe-b6e8-43a8-ad46-67ce219e8531",
+      "name": "GymFlow webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "33ce15b9-7a71-40ac-afe7-0ec9bb41e7ea"
+    },
+    {
+      "parameters": {
+        "jsCode": "const { body, headers } = $input.first().json;\nconst { event, gymId, notificationId, payload } = body || {};\nif (!gymId || !notificationId || headers['idempotency-key'] !== notificationId) {\n  throw new Error('Invalid GymFlow notification envelope');\n}\nconst destinations = JSON.parse($vars.GYMFLOW_SHEETS_MAP || '{}');\nif (!Object.hasOwn(destinations, gymId) || !/^[a-zA-Z0-9_-]+$/.test(destinations[gymId])) {\n  throw new Error('No spreadsheet configured for this gym');\n}\nconst registration = event === 'GOOGLE_SHEETS_MEMBER';\nif (!registration && event !== 'PAYMENT_STATUS_UPDATE') throw new Error('Unsupported event');\nif (!payload?.memberId || (!registration && !payload.paymentId)) throw new Error('Missing record identifier');\nconst columns = registration\n  ? ['memberId', 'name', 'email', 'phone', 'registeredAt']\n  : ['memberId', 'paymentId', 'membershipId', 'status', 'amount', 'currency', 'membershipStatus', 'startDate', 'endDate', 'updatedAt'];\nconst row = { notificationId, gymId, event };\nfor (const key of columns) {\n  const value = String(payload[key] ?? '');\n  row[key] = /^[\\s]*[=+@-]/.test(value) ? \"'\" + value : value;\n}\nreturn [{ json: { spreadsheet: destinations[gymId], tab: registration ? 'Members' : 'PaymentEvents', row } }];"
+      },
+      "id": "259c48b4-6b2c-4f6f-bfca-3c6775bd9b37",
+      "name": "Select gym and fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.spreadsheet }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $json.tab }}"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "notificationId": "={{ $json.row.notificationId ?? \"\" }}",
+            "gymId": "={{ $json.row.gymId ?? \"\" }}",
+            "event": "={{ $json.row.event ?? \"\" }}",
+            "memberId": "={{ $json.row.memberId ?? \"\" }}",
+            "name": "={{ $json.row.name ?? \"\" }}",
+            "email": "={{ $json.row.email ?? \"\" }}",
+            "phone": "={{ $json.row.phone ?? \"\" }}",
+            "registeredAt": "={{ $json.row.registeredAt ?? \"\" }}",
+            "paymentId": "={{ $json.row.paymentId ?? \"\" }}",
+            "membershipId": "={{ $json.row.membershipId ?? \"\" }}",
+            "status": "={{ $json.row.status ?? \"\" }}",
+            "amount": "={{ $json.row.amount ?? \"\" }}",
+            "currency": "={{ $json.row.currency ?? \"\" }}",
+            "membershipStatus": "={{ $json.row.membershipStatus ?? \"\" }}",
+            "startDate": "={{ $json.row.startDate ?? \"\" }}",
+            "endDate": "={{ $json.row.endDate ?? \"\" }}",
+            "updatedAt": "={{ $json.row.updatedAt ?? \"\" }}"
+          },
+          "matchingColumns": [
+            "notificationId"
+          ],
+          "schema": [
+            {
+              "id": "notificationId",
+              "displayName": "notificationId",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "gymId",
+              "displayName": "gymId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "event",
+              "displayName": "event",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "memberId",
+              "displayName": "memberId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "registeredAt",
+              "displayName": "registeredAt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "paymentId",
+              "displayName": "paymentId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "membershipId",
+              "displayName": "membershipId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "amount",
+              "displayName": "amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "currency",
+              "displayName": "currency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "membershipStatus",
+              "displayName": "membershipStatus",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "startDate",
+              "displayName": "startDate",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "endDate",
+              "displayName": "endDate",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "updatedAt",
+              "displayName": "updatedAt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "60084559-594d-4bae-8267-69712f005131",
+      "name": "Upsert by notification ID",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        520,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "GymFlow webhook": {
+      "main": [
+        [
+          {
+            "node": "Select gym and fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select gym and fields": {
+      "main": [
+        [
+          {
+            "node": "Upsert by notification ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  }
+}

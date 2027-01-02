@@ -1,3 +1,4 @@
+import { paymentChanged } from "../services/automation.service.js";
 import { prisma } from "../config/prisma.js";
 
 // ==========================================
@@ -59,7 +60,7 @@ export const createPlan = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Create plan error:", error);
+        console.error("Create plan error:", error?.code || error?.name);
 
         return res.status(500).json({
             success: false,
@@ -91,7 +92,7 @@ export const getPlans = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Get plans error:", error);
+        console.error("Get plans error:", error?.code || error?.name);
 
         return res.status(500).json({
             success: false,
@@ -127,7 +128,7 @@ export const getPlanById = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Get plan error:", error);
+        console.error("Get plan error:", error?.code || error?.name);
 
         return res.status(500).json({
             success: false,
@@ -217,7 +218,7 @@ export const updatePlan = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Update plan error:", error);
+        console.error("Update plan error:", error?.code || error?.name);
 
         return res.status(500).json({
             success: false,
@@ -299,7 +300,7 @@ export const assignMembership = async (req, res) => {
     try {
         const gymId = req.user.gymId;
 
-const { memberId, planId, startDate } = req.body ?? {};
+        const { memberId, planId, startDate } = req.body ?? {};
         if (!memberId || !planId) {
             return res.status(400).json({
                 success: false,
@@ -320,6 +321,7 @@ const { memberId, planId, startDate } = req.body ?? {};
 
         const result = await prisma.$transaction(async (tx) => {
 
+            await tx.$queryRaw`SELECT "id" FROM "Member" WHERE "id" = ${memberId} AND "gymId" = ${gymId} FOR UPDATE`;
             // Find member belonging to this gym
             const member = await tx.member.findFirst({
                 where: {
@@ -344,13 +346,13 @@ const { memberId, planId, startDate } = req.body ?? {};
                 throw new Error("PLAN_NOT_FOUND");
             }
 
-            // Prevent overlapping active memberships
+            // Prevent overlapping active, pending, or frozen memberships
             const existingMembership = await tx.membership.findFirst({
                 where: {
                     memberId,
                     gymId,
                     status: {
-                        in: ["ACTIVE", "FROZEN"]
+                        in: ["ACTIVE", "PENDING", "FROZEN"]
                     },
                     endDate: {
                         gte: membershipStart
@@ -368,7 +370,7 @@ const { memberId, planId, startDate } = req.body ?? {};
                 plan.duration
             );
 
-            // Create membership
+            // Paid membership becomes active only after payment finalization
             const membership = await tx.membership.create({
                 data: {
                     gymId,
@@ -376,7 +378,7 @@ const { memberId, planId, startDate } = req.body ?? {};
                     planId,
                     startDate: membershipStart,
                     endDate: expiryDate,
-                    status: "ACTIVE"
+                    status: "PENDING"
                 }
             });
 
@@ -386,10 +388,12 @@ const { memberId, planId, startDate } = req.body ?? {};
                     gymId,
                     membershipId: membership.id,
                     amount: plan.price,
-                    status: "PENDING"
+                    status: "PENDING",
+                    createdBy: req.user.userId
                 }
             });
 
+            await paymentChanged(tx, payment.id);
             return {
                 membership,
                 payment,
@@ -413,7 +417,7 @@ const { memberId, planId, startDate } = req.body ?? {};
         });
 
     } catch (error) {
-        console.error("Assign membership error:", error);
+        console.error("Assign membership error:", error?.code || error?.name);
 
         const errors = {
             MEMBER_NOT_FOUND: [404, "Member not found in this gym."],
@@ -479,7 +483,7 @@ export const getMemberships = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Get memberships error:", error);
+        console.error("Get memberships error:", error?.code || error?.name);
 
         return res.status(500).json({
             success: false,
