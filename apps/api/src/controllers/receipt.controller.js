@@ -48,10 +48,12 @@ export const downloadReceiptPdf = async (req, res) => {
             receiptId: req.params.receiptId
         });
 
+        const safeFilename = String(receipt.receiptNumber || "receipt").replace(/[^A-Za-z0-9._-]/g, "_");
         res.setHeader("Content-Type", "application/pdf");
+        res.setHeader("X-Content-Type-Options", "nosniff");
         res.setHeader(
             "Content-Disposition",
-            `attachment; filename="${receipt.receiptNumber}.pdf"`
+            `attachment; filename="${safeFilename}.pdf"`
         );
         res.setHeader("Content-Length", pdf.length);
 

@@ -120,8 +120,8 @@ const isMainModule = process.argv[1]
     && new URL(import.meta.url).pathname === new URL(`file://${process.argv[1]}`).pathname;
 
 if (isMainModule) {
-    app.listen(PORT, () => {
-        console.log(`Gym Management API running on http://localhost:${PORT}`);
+    app.listen(PORT, "0.0.0.0", () => {
+        console.log(`Gym Management API running on http://0.0.0.0:${PORT}`);
     });
 
     if (

@@ -92,8 +92,26 @@ function getProviderConfig(channel) {
     const sheets = channel === "GOOGLE_SHEETS";
     const provider = sheets ? "N8N" : (process.env.WHATSAPP_PROVIDER || "").trim().toUpperCase();
 
+    const isPrivateOrLocalHost = (hostname) => {
+        const h = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+        if (h === "localhost" || h.endsWith(".localhost") || h === "::1" || h === "0.0.0.0") return true;
+        if (/^127\./.test(h) || /^10\./.test(h) || /^169\.254\./.test(h) || /^192\.168\./.test(h)) return true;
+        const match172 = /^172\.(\d{1,3})\./.exec(h);
+        if (match172 && Number(match172[1]) >= 16 && Number(match172[1]) <= 31) return true;
+        if (h.startsWith("fc") || h.startsWith("fd") || h.startsWith("fe80:")) return true;
+        return false;
+    };
+
     const isSafeWebhookUrl = (value) => {
         if (isSafeHttpsUrl(value)) {
+            if (process.env.NODE_ENV === "production") {
+                try {
+                    const parsed = new URL(value.trim());
+                    if (isPrivateOrLocalHost(parsed.hostname)) return false;
+                } catch {
+                    return false;
+                }
+            }
             return true;
         }
 

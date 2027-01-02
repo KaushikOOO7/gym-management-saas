@@ -1,4 +1,5 @@
 const buckets = new Map();
+const MAX_BUCKETS = 10_000;
 
 /**
  * Lightweight in-memory fixed-window rate limiter.
@@ -17,6 +18,10 @@ export function createRateLimiter({ windowMs = 60_000, max = 60, keyPrefix = "ap
 
         if (!entry || now - entry.windowStart >= windowMs) {
             if (!entry) {
+                if (buckets.size >= MAX_BUCKETS) {
+                    const oldestKey = buckets.keys().next().value;
+                    if (oldestKey !== undefined) buckets.delete(oldestKey);
+                }
                 setTimeout(() => buckets.delete(key), windowMs).unref();
             }
             buckets.set(key, { windowStart: now, count: 1 });
